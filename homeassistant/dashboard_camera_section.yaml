@@ -58,6 +58,9 @@ sections:
             name: Privacy mode
           - entity: select.aqara_camera_e1_night_vision
             name: Night vision
+          - entity: button.aqara_camera_e1_recalibrate_pan_tilt   # takes about 20 s, the camera ends at pan 0
+            name: Pan/tilt calibration
+            icon: mdi:crosshairs-gps
           - type: section
             label: Tracking
           - entity: switch.aqara_camera_e1_person_detection
