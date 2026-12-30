@@ -33,3 +33,6 @@ hap_txt.txt
 __pycache__/
 *.pyc
 blobs/
+*.bak[0-9]*
+*.bin.mod
+go2rtc.yaml

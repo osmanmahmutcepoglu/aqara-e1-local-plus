@@ -6,8 +6,13 @@ SRC=http://${1:?usage: install_ptz.sh <IP> [autostart]}:8000
 set -e
 mkdir -p /data/ptz /data/scripts
 cd /data/ptz
-for f in bin/motorctl3 bin/aibus camera/ptz_bridge.sh camera/mqtt.conf; do n=${f##*/}; wget -q -O $n.new $SRC/$f; mv $n.new $n; done
+for f in bin/motorctl3 bin/aibus camera/ptz_bridge.sh camera/mqtt.conf; do n=${f##*/}; wget -q -O $n.new $SRC/$f; done
+sh -n ptz_bridge.sh.new
+[ -e ptz_bridge.sh ] && cp -p ptz_bridge.sh ptz_bridge.sh.bak
+for n in motorctl3 aibus ptz_bridge.sh mqtt.conf; do mv $n.new $n; done
 chmod 755 motorctl3 aibus ptz_bridge.sh; chmod 600 mqtt.conf
+# fixed RTSP login (admin/123456) instead of random credentials on every start; needs one reboot to take effect
+[ "$(agetprop persist.app.debug_log)" = true ] || { asetprop persist.app.debug_log true; echo "-- debug_log enabled: reboot the camera once for the fixed RTSP login"; }
 echo "-- tracking props now:"; for p in figure pet voice roaming; do echo "  camera_ai_${p}_trace=$(agetprop persist.app.camera_ai_${p}_trace)"; done
 if [ "$2" = autostart ]; then wget -q -O /data/scripts/post_init.sh $SRC/camera/post_init.sh; chmod 755 /data/scripts/post_init.sh; echo "-- autostart installed"; fi
 # stop EVERY running bridge (+ its mosquitto_sub); busybox killall/pkill can't match shell scripts

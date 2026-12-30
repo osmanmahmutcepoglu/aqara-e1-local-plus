@@ -13,7 +13,7 @@ set -eu
 DEST="${1:-blobs}"
 mkdir -p "$DEST"
 
-FW_URL="https://raw.githubusercontent.com/absent42/Aqara-Firmware-Archive/main/Camera%20E1/lumi.camera.acn006/4.5.20_0020/20260425103630_lumi.camera.acn006_AIOT_V4.5.20_0020_20260420_e1e088.bin"
+FW_URL="https://media.githubusercontent.com/media/absent42/Aqara-Firmware-Archive/main/Camera%20E1/lumi.camera.acn006/4.5.20_0020/20260425103630_lumi.camera.acn006_AIOT_V4.5.20_0020_20260420_e1e088.bin"
 FW_OUT="$DEST/firmware_4.5.20_0020.bin"
 FW_MD5="a22216a432d80e2b0b5b89872be1e088"
 

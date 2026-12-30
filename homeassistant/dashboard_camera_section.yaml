@@ -1,0 +1,180 @@
+# One camera = one section of a "Sections" view. See dashboard.md.
+type: sections
+title: Cameras
+icon: mdi:cctv
+max_columns: 2
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Camera 1
+      - type: custom:webrtc-camera
+        url: aqara_e1_1            # stream name in go2rtc
+        muted: true                # always start silent; use the speaker icon
+        ptz:
+          opacity: 0.45
+          service: button.press
+          data_left:
+            entity_id: button.aqara_camera_e1_pan_tilt_left
+          data_right:
+            entity_id: button.aqara_camera_e1_pan_tilt_right
+          data_up:
+            entity_id: button.aqara_camera_e1_pan_tilt_up
+          data_down:
+            entity_id: button.aqara_camera_e1_pan_tilt_down
+      - type: tile
+        entity: switch.aqara_camera_e1_image_flip
+        name: Flip image
+        tap_action:
+          action: toggle
+        icon_tap_action:
+          action: toggle
+      - type: tile
+        entity: switch.aqara_camera_e1_patrol
+        name: Patrol
+        tap_action:
+          action: toggle
+        icon_tap_action:
+          action: toggle
+      # The "Settings" tile shows and hides the card below it (toggle helper, see dashboard.md)
+      - type: tile
+        entity: input_boolean.camera_1_settings
+        name: Settings
+        icon: mdi:cog
+        grid_options:
+          columns: full
+        tap_action:
+          action: toggle
+        icon_tap_action:
+          action: toggle
+      - type: entities
+        show_header_toggle: false
+        visibility:
+          - condition: state
+            entity: input_boolean.camera_1_settings
+            state: "on"
+        entities:
+          - entity: switch.aqara_camera_e1_privacy_mode
+            name: Privacy mode
+          - entity: select.aqara_camera_e1_night_vision
+            name: Night vision
+          - type: section
+            label: Tracking
+          - entity: switch.aqara_camera_e1_person_detection
+            name: Person detection
+          - entity: switch.aqara_camera_e1_auto_tracking
+            name: Person tracking
+          - entity: switch.aqara_camera_e1_pet_tracking
+            name: Pet tracking
+          - entity: switch.aqara_camera_e1_sound_tracking
+            name: Sound tracking
+          - type: section
+            label: Presets
+          - type: buttons
+            entities:
+              - entity: button.aqara_camera_e1_go_to_preset_1
+                name: "Go to 1"
+                icon: mdi:numeric-1-box
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_go_to_preset_1
+              - entity: button.aqara_camera_e1_go_to_preset_2
+                name: "Go to 2"
+                icon: mdi:numeric-2-box
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_go_to_preset_2
+              - entity: button.aqara_camera_e1_go_to_preset_3
+                name: "Go to 3"
+                icon: mdi:numeric-3-box
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_go_to_preset_3
+              - entity: button.aqara_camera_e1_go_to_preset_4
+                name: "Go to 4"
+                icon: mdi:numeric-4-box
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_go_to_preset_4
+          - type: section
+            label: Save current position
+          - type: buttons
+            entities:
+              - entity: button.aqara_camera_e1_save_preset_1
+                name: "Save 1"
+                icon: mdi:content-save
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_save_preset_1
+                  confirmation:
+                    text: "Overwrite preset 1 with the current position?"
+              - entity: button.aqara_camera_e1_save_preset_2
+                name: "Save 2"
+                icon: mdi:content-save
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_save_preset_2
+                  confirmation:
+                    text: "Overwrite preset 2 with the current position?"
+              - entity: button.aqara_camera_e1_save_preset_3
+                name: "Save 3"
+                icon: mdi:content-save
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_save_preset_3
+                  confirmation:
+                    text: "Overwrite preset 3 with the current position?"
+              - entity: button.aqara_camera_e1_save_preset_4
+                name: "Save 4"
+                icon: mdi:content-save
+                show_icon: true
+                show_name: true
+                tap_action:
+                  action: perform-action
+                  perform_action: button.press
+                  target:
+                    entity_id: button.aqara_camera_e1_save_preset_4
+                  confirmation:
+                    text: "Overwrite preset 4 with the current position?"
+          - type: section
+            label: Image
+          - entity: switch.aqara_camera_e1_lens_correction
+            name: Lens correction
+          - entity: select.aqara_camera_e1_on_screen_clock
+            name: On-screen clock
+          - entity: select.aqara_camera_e1_anti_flicker
+            name: Anti-flicker
+          - entity: switch.aqara_camera_e1_status_led
+            name: Status LED
+          - type: section
+            label: Security
+          - entity: switch.aqara_camera_e1_block_lan_access
+            name: Block LAN access

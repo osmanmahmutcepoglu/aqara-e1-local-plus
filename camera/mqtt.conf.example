@@ -1,7 +1,13 @@
 # Copy to /data/ptz/mqtt.conf on the camera (chmod 600). Sourced by ptz_bridge.sh.
-HOST=192.168.1.2        # Home Assistant / Mosquitto broker
+HOST=192.168.1.2        # Home Assistant / Mosquitto broker (IP address, not a name)
 PORT=1883
 USER=aqara-e1           # dedicated Mosquitto login for the camera
 PASS=change-me
 SPAN=5000               # motor speed: us per half-step (1000..10000, stock 10080)
-# NTP="192.168.1.1"     # optional: NTP server(s) for the offline clock (default: 192.168.178.1)
+# NAME="Aqara Camera E1 2"  # device name in HA. Give every additional camera its own name.
+# HA_PORT=8123              # HA web port, used as clock source without internet (default: tries 8123, then 80)
+# NTP="192.168.1.1"         # NTP server(s) tried before the HA clock (default: none)
+# TZSTR="CET-1CEST,M3.5.0,M10.5.0/3"  # POSIX time zone (default: the one the stock firmware set)
+# LAN_BLOCK=ON              # start with "Block LAN access" on: only HOST and the router can reach the camera
+# PATROL=30                 # patrol: seconds per stop
+# NUDGE=15                  # degrees per arrow button

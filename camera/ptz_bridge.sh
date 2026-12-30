@@ -1,6 +1,7 @@
 #!/bin/sh
 # ptz_bridge.sh - Aqara Camera E1: local pan/tilt <-> MQTT with Home Assistant discovery.
-# Lives in /data/ptz/ (writable UBI). Needs: motorctl3, mqtt.conf (HOST PORT USER PASS [SPAN]).
+# Lives in /data/ptz/ (writable UBI). Needs: motorctl3, mqtt.conf (HOST PORT USER PASS [SPAN]
+# [NAME="Aqara Camera E1 2"] = device name in HA, set a different one per camera [HA_PORT] [NTP] [TZSTR] [LAN_BLOCK]).
 # Entities: number Pan / Tilt, buttons Left/Right/Up/Down/Recalibrate, switch Auto tracking, ..., switch Telnet.
 D=/data/ptz
 . $D/mqtt.conf
@@ -92,35 +93,112 @@ telnet_apply(){ if [ "$(telnet_state)" = OFF ] && [ ! -e $TFS ]; then
 set_telnet(){ case "$1" in ON) rm -f $TF;; OFF) : > $TF;; *) return;; esac; sync
   pub $B/telnet/state "$(telnet_state)"; log "telnet $1"; telnet_apply; }   # report first: OFF ends open sessions
 
-tracking_state(){ for p in $TP; do case "$(agetprop $p)" in true|1) echo ON; return;; esac; done; echo OFF; }
+# live 180 deg image rotation: sent straight to vidicond, nothing persisted. The stored headstand setting is only
+# read (it decides the orientation after a camera reboot, when $FF in /tmp is gone).
+FF=/tmp/ptz_flip.state
+flip_state(){ case "$(cat $FF 2>/dev/null)" in ON) echo ON; return;; OFF) echo OFF; return;; esac
+  case "$(agetprop persist.app.camera_headstand)" in true|1) echo ON;; *) echo OFF;; esac; }
+set_flip(){ case "$1" in ON) v=1;; OFF) v=0;; *) return;; esac
+  if $D/aibus $VS -w 1 '{"cmd":"commissioning","data":{"type":"isp","setting":{"flip":'$v',"mirror":'$v'}}}' >/dev/null 2>>$LOG
+  then echo "$1" > $FF; log "image flip -> $1"; else log "image flip $1 FAILED"; fi
+  pub $B/flip/state "$(flip_state)"; }
+
+# lens correction / on-screen clock / anti-flicker: live via vidicond. Only values changed from HA are kept, in our own
+# $D/isp.conf (re-applied after boot); the camera's stored settings are only read, as defaults.
+IF=$D/isp.conf
+isp_send(){ $D/aibus $VS -w 1 '{"cmd":"commissioning","data":{"type":"isp","setting":{'"$1"'}}}' >/dev/null 2>>$LOG; }
+isp_get(){ sed -n "s/^$1=//p" $IF 2>/dev/null; }
+isp_put(){ { grep -v "^$1=" $IF 2>/dev/null; echo "$1=$2"; } > $IF.new && mv $IF.new $IF; sync; }
+isp_state(){ i=$(isp_get $1); [ -n "$i" ] && { echo "$i"; return; }
+  case "$1" in
+    ldc) case "$(agetprop persist.app.camera_ldc)" in true|1) echo ON;; *) echo OFF;; esac ;;
+    osd) case "$(agetprop persist.app.camera_osd)" in false|0) echo Off;; *) echo YYYY-MM-DD;; esac ;;
+    flicker) i=$(agetprop persist.app.camera_pwrfreq); echo "Mode ${i:-1}" ;;
+  esac; }
+isp_do(){ case "$1/$2" in
+    ldc/ON) isp_send '"ldc":1';; ldc/OFF) isp_send '"ldc":0';;
+    osd/Off) isp_send '"osd":0';;
+    osd/YYYY-MM-DD) isp_send '"osd":1,"osd_format":"%Y-%m-%d %H:%M:%S"';;
+    osd/DD.MM.YYYY) isp_send '"osd":1,"osd_format":"%d.%m.%Y %H:%M:%S"';;
+    flicker/"Mode "[0-2]) isp_send '"pwrfreq":'${2#Mode };;
+    *) return 1;; esac; }
+set_isp(){ isp_do "$1" "$2" && isp_put "$1" "$2"; log "$1 '$2' -> $(isp_state $1)"; pub $B/$1/state "$(isp_state $1)"; }
+isp_apply(){ for k in ldc osd flicker; do i=$(isp_get $k); [ -n "$i" ] && isp_do $k "$i"; done; }
+
+# patrol: visits the saved presets (2 or more), else pan -60/0/60 at the current tilt; PATROL s per stop. Any manual
+# move ends it, privacy pauses it, off after a reboot. Does not write the recall prop (would wear the flash).
+PTF=/tmp/ptz_patrol
+patrol_state(){ [ -e $PTF ] && echo ON || echo OFF; }
+patrol_mine(){ [ "$(cat $PTF 2>/dev/null)" = "$1" ]; }
+patrol_loop(){ id=$1; get_pos; ty=$PY
+  while patrol_mine $id; do
+    if [ "$(grep -c . $PF 2>/dev/null)" -ge 2 ] 2>/dev/null; then pts=$(sort $PF | awk '{print $2":"$3}'); else pts="-60:$ty 0:$ty 60:$ty 0:$ty"; fi
+    for pt in $pts; do
+      while patrol_mine $id && [ "$(privacy_state)" = ON ]; do sleep 5; done
+      patrol_mine $id || return
+      moving_on; idle || waitidle 20; $M move "$(clamp ${pt%:*} $PAN_MIN $PAN_MAX)" "$(clamp ${pt#*:} $TILT_MIN $TILT_MAX)" "$SPAN" >/dev/null 2>>$LOG
+      waitidle 40; publish_pos; moving_off
+      w=${PATROL:-30}; while [ $w -gt 0 ]; do patrol_mine $id || return; sleep 2; w=$((w-2)); done
+    done
+  done; }
+set_patrol(){ case "$1" in
+    ON) [ -e $PTF ] || { date +%s > $PTF; patrol_loop "$(cat $PTF)" & } ;;
+    OFF) rm -f $PTF ;; *) return;; esac
+  log "patrol $1"; pub $B/patrol/state "$(patrol_state)"; }
+patrol_stop(){ [ -e $PTF ] && set_patrol OFF; return 0; }
+
+# "Auto tracking" = people; pets and sound have their own switches. any_trace arms the agent bus for all of them.
+any_trace(){ for p in $TP; do case "$(agetprop $p)" in true|1) echo ON; return;; esac; done; echo OFF; }
+trace_state(){ case "$(agetprop persist.app.camera_ai_$1_trace)" in true|1) echo ON;; *) echo OFF;; esac; }
+tracking_state(){ trace_state figure; }
+# LAN block (default OFF, or LAN_BLOCK=ON in mqtt.conf): the kernel has no netfilter, so this is done with routes. Only the HA host and the router keep a
+# route, the rest of the /24 is a blackhole -> other LAN devices get no answer; internet (Aqara app) still works.
+# The switch position is kept in $D/lan.block. HOST must be an IPv4 address in the same /24. IPv6 link-local would bypass it -> off while blocked. Not persisted: a reboot starts clean
+# and the bridge re-applies it. Rescue when HA is gone for good: give a PC the HA address ($HOST).
+LF=$D/lan.block; V6=/proc/sys/net/ipv6/conf/wlan0/disable_ipv6
+lan_state(){ case "$(cat $LF 2>/dev/null || echo "$LAN_BLOCK")" in ON) echo ON;; *) echo OFF;; esac; }
+lan_apply(){ me=$(ip addr show wlan0 2>/dev/null | sed -n 's/.* inet \([0-9.]*\)\/24 .*/\1/p' | head -1); [ -n "$me" ] || return 0
+  net=${me%.*}; gw=$(ip route show | sed -n 's/^default via \([0-9.]*\) .*/\1/p' | head -1); r=$(ip route show)
+  if [ "$(lan_state)" = ON ]; then
+    case "$r" in *"blackhole $net.0/25"*"blackhole $net.128/25"*) return 0;; esac
+    [ "${HOST%.*}" = "$net" ] && [ -n "$gw" ] || { log "lan block skipped (host $HOST, me $me, gw $gw)"; return 0; }
+    for h in $HOST $gw; do ip route del $h dev wlan0 2>/dev/null; ip route add $h dev wlan0 src $me 2>>$LOG || return 1; done
+    ip route add blackhole $net.0/25 2>/dev/null; ip route add blackhole $net.128/25 2>/dev/null; echo 1 > $V6
+    log "lan block applied (only $HOST, $gw)"
+  else case "$r" in *"blackhole $net."*)
+    ip route del blackhole $net.0/25; ip route del blackhole $net.128/25
+    for h in $HOST $gw; do ip route del $h dev wlan0; done; echo 0 > $V6; log "lan block removed";; esac; fi 2>>$LOG; }
+set_lan(){ case "$1" in ON|OFF) echo "$1" > $LF;; *) return;; esac; sync; lan_apply; pub $B/lanblock/state "$(lan_state)"; }
+
+set_trace(){ case "$2" in ON) b=true;; OFF) b=false;; *) return;; esac
+  asetprop persist.app.camera_ai_$1_trace $b; [ $1 = pet ] && asetprop persist.app.camera_ai_pet_active $b
+  sync; arm_tracking; pub $B/$1trace/state "$(trace_state $1)"; log "$1 trace $2 -> $(trace_state $1)"; }
 # ai refuses tracking moves while the clock is before 2020 ("time not sync..." in ai_check_sch).
 # Without internet the camera never syncs -> sync from the LAN: FritzBox NTP, else HA's HTTP Date header.
 # after a good sync do what ha_master does after its cloud time sync: sys.timing_done gates ALL ai object/person
 # events (ObjectResultCallBack). Also force the local time zone (the cloud left China time, GMT-08:00).
-TZSTR=${TZSTR:-CET-1CEST,M3.5.0,M10.5.0/3}
+TZSTR=${TZSTR:-$(cat /var/TZ 2>/dev/null)}; TZSTR=${TZSTR:-UTC0}   # default: whatever the stock firmware set
 time_ok(){ asetprop sys.timing_done true; echo "$TZSTR" > /var/TZ 2>/dev/null; export TZ="$TZSTR"
   log "time synced via $1: $(date) (timing_done=$(agetprop sys.timing_done))"; }
 time_sync(){
-  for s in ${NTP:-192.168.178.1}; do
+  for s in ${NTP:-}; do
     timeout 15 ntpd -n -q -p "$s" >/dev/null 2>&1 && { time_ok "ntp $s"; return 0; }
   done
-  d=$(wget -S -O /dev/null "http://$HOST:8123/" 2>&1 | sed -n 's/^ *[Dd]ate: *//p' | head -1)
+  for p in ${HA_PORT:-8123 80}; do
+    d=$(timeout 10 wget -S -O /dev/null "http://$HOST:$p/" 2>&1 | sed -n 's/^ *[Dd]ate: *//p' | head -1); [ -n "$d" ] && break
+  done
   [ -n "$d" ] && date -u -D '%a, %d %b %Y %H:%M:%S' -s "${d% GMT}" >/dev/null 2>&1 && { time_ok "HA http date"; return 0; }
   log "time sync FAILED (clock: $(date))"; return 1; }
 # arm/disarm tracking in the RUNNING ai exactly like ha_master does after cloud sync:
 # miio agent bus (/tmp/miio_agent.socket, SOCK_SEQPACKET) -> ai.event/ai_write res 14.122.85 -> ai re-reads props, (re)arms
-arm_tracking(){ v=0; [ "$(tracking_state)" = ON ] && v=1
+arm_tracking(){ v=0; [ "$(any_trace)" = ON ] && v=1
   $D/aibus /tmp/miio_agent.socket -w 1 '{"method":"ai.event","params":{"name":"ai_write","value":{"res":"14.122.85","payload":{"value":'$v'}}}}' >/dev/null 2>>$LOG
   log "armed tracking via agent bus (value=$v, rc=$?)"; }
 set_tracking(){
   if [ "$1" = ON ]; then
-    if [ -s $D/trace.saved ]; then while IFS='=' read -r p v; do [ -n "$v" ] && asetprop "$p" "$v"; done < $D/trace.saved
-    else asetprop persist.app.camera_ai_figure_trace true; fi
+    asetprop persist.app.camera_ai_figure_trace true
     asetprop persist.app.camera_ai_figure_active true      # tracking needs person detection too (as in the app)
-  else
-    [ "$(tracking_state)" = ON ] && { : > $D/trace.saved; for p in $TP; do echo "$p=$(agetprop $p)" >> $D/trace.saved; done; }
-    for p in $TP; do case "$(agetprop $p)" in true) asetprop $p false;; 1) asetprop $p 0;; esac; done
-  fi
+  else asetprop persist.app.camera_ai_figure_trace false; fi
   pub $B/tracking/state "$(tracking_state)"; sync     # report first: HA reverts the toggle if the state arrives late
   log "tracking $1 -> $(tracking_state) (props + agent-bus arm; ai is never restarted)"
   arm_tracking
@@ -133,7 +211,7 @@ set_detection(){   # person detection; tracking depends on it (as in the Aqara a
   pub $B/detection/state "$(detection_state)"; arm_tracking; log "detection $1 -> $(detection_state)"; }
 discovery(){
   MAC=$(cat /sys/class/net/wlan0/address 2>/dev/null); CNS=''; [ -n "$MAC" ] && CNS='"cns":[["mac","'$MAC'"]],'   # same MAC as the FRITZ!Box device -> HA merges them
-  dev='"dev":{"ids":["'$UID_'"],'$CNS'"name":"Aqara Camera E1","mf":"Aqara","mdl":"CH-C01E (local PTZ)","sw":"4.5.20_0020 + ptz_bridge"},"avty_t":"'$B'/status"'
+  dev='"dev":{"ids":["'$UID_'"],'$CNS'"name":"'"${NAME:-Aqara Camera E1}"'","mf":"Aqara","mdl":"CH-C01E (local PTZ)","sw":"4.5.20_0020 + ptz_bridge"},"avty_t":"'$B'/status"'
   pub homeassistant/number/$UID_/pan/config '{"name":"Pan","uniq_id":"'$UID_'_pan","cmd_t":"'$B'/pan/set","stat_t":"'$B'/pan/state","min":'$PAN_MIN',"max":'$PAN_MAX',"step":1,"mode":"slider","unit_of_meas":"°","ic":"mdi:pan-horizontal",'"$dev"'}'
   pub homeassistant/number/$UID_/tilt/config '{"name":"Tilt","uniq_id":"'$UID_'_tilt","cmd_t":"'$B'/tilt/set","stat_t":"'$B'/tilt/state","min":'$TILT_MIN',"max":'$TILT_MAX',"step":1,"mode":"slider","unit_of_meas":"°","ic":"mdi:pan-vertical",'"$dev"'}'
   for b in left right up down; do
@@ -151,6 +229,18 @@ discovery(){
   pub $B/led/state "$(led_state)"
   pub homeassistant/switch/$UID_/telnet/config '{"name":"Telnet","uniq_id":"'$UID_'_telnet","cmd_t":"'$B'/telnet/set","stat_t":"'$B'/telnet/state","ent_cat":"config","ic":"mdi:console-network",'"$dev"'}'
   pub $B/telnet/state "$(telnet_state)"
+  pub homeassistant/switch/$UID_/flip/config '{"name":"Image flip","uniq_id":"'$UID_'_flip","cmd_t":"'$B'/flip/set","stat_t":"'$B'/flip/state","ic":"mdi:rotate-3d-variant",'"$dev"'}'
+  pub $B/flip/state "$(flip_state)"
+  pub homeassistant/switch/$UID_/ldc/config '{"name":"Lens correction","uniq_id":"'$UID_'_ldc","cmd_t":"'$B'/ldc/set","stat_t":"'$B'/ldc/state","ent_cat":"config","ic":"mdi:panorama-fisheye",'"$dev"'}'
+  pub homeassistant/select/$UID_/osd/config '{"name":"On-screen clock","uniq_id":"'$UID_'_osd","cmd_t":"'$B'/osd/set","stat_t":"'$B'/osd/state","options":["YYYY-MM-DD","DD.MM.YYYY","Off"],"ent_cat":"config","ic":"mdi:clock-outline",'"$dev"'}'
+  pub homeassistant/select/$UID_/flicker/config '{"name":"Anti-flicker","uniq_id":"'$UID_'_flicker","cmd_t":"'$B'/flicker/set","stat_t":"'$B'/flicker/state","options":["Mode 0","Mode 1","Mode 2"],"ent_cat":"config","ic":"mdi:sine-wave",'"$dev"'}'
+  pub homeassistant/switch/$UID_/patrol/config '{"name":"Patrol","uniq_id":"'$UID_'_patrol","cmd_t":"'$B'/patrol/set","stat_t":"'$B'/patrol/state","ic":"mdi:rotate-360",'"$dev"'}'
+  pub homeassistant/switch/$UID_/pettrace/config '{"name":"Pet tracking","uniq_id":"'$UID_'_pettrace","cmd_t":"'$B'/pettrace/set","stat_t":"'$B'/pettrace/state","ent_cat":"config","ic":"mdi:paw",'"$dev"'}'
+  pub homeassistant/switch/$UID_/voicetrace/config '{"name":"Sound tracking","uniq_id":"'$UID_'_voicetrace","cmd_t":"'$B'/voicetrace/set","stat_t":"'$B'/voicetrace/state","ent_cat":"config","ic":"mdi:ear-hearing",'"$dev"'}'
+  pub homeassistant/switch/$UID_/lanblock/config '{"name":"Block LAN access","uniq_id":"'$UID_'_lanblock","cmd_t":"'$B'/lanblock/set","stat_t":"'$B'/lanblock/state","ent_cat":"config","ic":"mdi:lan-disconnect",'"$dev"'}'
+  pub $B/lanblock/state "$(lan_state)"
+  for k in ldc osd flicker; do pub $B/$k/state "$(isp_state $k)"; done
+  pub $B/patrol/state "$(patrol_state)"; for k in pet voice; do pub $B/${k}trace/state "$(trace_state $k)"; done
   pub homeassistant/button/$UID_/home/config '{"name":"Recalibrate pan/tilt","uniq_id":"'$UID_'_home","cmd_t":"'$B'/home/set","pl_prs":"PRESS","ent_cat":"config","ic":"mdi:crosshairs-gps",'"$dev"'}'
   pub homeassistant/switch/$UID_/tracking/config '{"name":"Auto tracking","uniq_id":"'$UID_'_tracking","cmd_t":"'$B'/tracking/set","stat_t":"'$B'/tracking/state","ent_cat":"config","ic":"mdi:target-account",'"$dev"'}'
   pub homeassistant/switch/$UID_/detection/config '{"name":"Person detection","uniq_id":"'$UID_'_detection","cmd_t":"'$B'/detection/set","stat_t":"'$B'/detection/state","ent_cat":"config","ic":"mdi:account-search",'"$dev"'}'
@@ -159,16 +249,27 @@ discovery(){
   pub $B/tracking/state "$(tracking_state)"; pub $B/detection/state "$(detection_state)"; publish_pos; pub $B/status online; }
 
 handle(){ t=$1; p=$2; log "cmd $t '$p'"
+  case "$t" in */pan/set|*/tilt/set|*/nudge/set|*/home/set|*/preset/set) patrol_stop;; esac
   case "$t" in
     homeassistant/status) [ "$p" = online ] && discovery ;;
     */pan/set)  get_pos; goto "$p" "$PY" ;;
     */tilt/set) get_pos; goto "$PX" "$p" ;;
-    */nudge/set) get_pos; case "$p" in
+    */nudge/set) get_pos; [ "$(flip_state)" = ON ] && case "$p" in   # rotated image: arrows follow the picture
+        left) p=right;; right) p=left;; up) p=down;; down) p=up;; esac
+      case "$p" in
         left) goto $((PX + NUDGE)) "$PY";; right) goto $((PX - NUDGE)) "$PY";;   # +pan = image moves left (verified 12-05)
         up)   goto "$PX" $((PY + NUDGE));; down)  goto "$PX" $((PY - NUDGE));; esac ;;
     */home/set) moving_on; idle || { $M stop >/dev/null; waitidle 5; }; $M init 5000 >>$LOG 2>&1; sleep 1; waitidle 40; publish_pos; moving_off ;;
     */led/set) set_led "$p" ;;
     */telnet/set) set_telnet "$p" ;;
+    */flip/set) set_flip "$p" ;;
+    */ldc/set) set_isp ldc "$p" ;;
+    */osd/set) set_isp osd "$p" ;;
+    */flicker/set) set_isp flicker "$p" ;;
+    */patrol/set) set_patrol "$p" ;;
+    */lanblock/set) set_lan "$p" ;;
+    */pettrace/set) set_trace pet "$p" ;;
+    */voicetrace/set) set_trace voice "$p" ;;
     */privacy/set) set_privacy "$p" ;;
     */privacypos/set) set_ppos "$p" ;;
     */nightvision/set) set_nv "$p" ;;
@@ -181,15 +282,15 @@ handle(){ t=$1; p=$2; log "cmd $t '$p'"
 # periodic state refresh (catches moves made by ai / auto tracking)
 # + re-assert availability every minute (a stale session's last-will "offline" can land after our "online")
 ( i=0; while sleep 20; do get_pos; [ "$PX/$PY" != "$LASTP" ] && idle && { pub $B/pan/state "$PX"; pub $B/tilt/state "$PY"; LASTP="$PX/$PY"; }
-    i=$((i+1)); [ $((i % 3)) -eq 0 ] && { pidof mosquitto_sub >/dev/null && pub $B/status online; telnet_apply; }; done ) &
+    i=$((i+1)); [ $((i % 3)) -eq 0 ] && { pidof mosquitto_sub >/dev/null && pub $B/status online; telnet_apply; lan_apply; }; done ) &
 
-log "start ($B -> $HOST)"; telnet_apply
-( time_sync; for t in 30 30 60; do sleep $t; [ "$(date +%Y)" -lt 2020 ] && time_sync; arm_tracking; nv_apply; led_apply; done
+rm -f $PTF; log "start ($B -> $HOST)"; telnet_apply
+( time_sync; for t in 30 30 60; do sleep $t; [ "$(date +%Y)" -lt 2020 ] && time_sync; arm_tracking; nv_apply; led_apply; isp_apply; done
   while sleep 3600; do time_sync; done ) &   # after boot: clock + arm (normally both come from the cloud)
 while true; do
   f=0; until mosquitto_pub $MQ -t $B/status -m online -r 2>>$LOG; do sleep 10; f=$((f+1))
     [ $f -eq 60 ] && [ "$(telnet_state)" = OFF ] && { : > $TFS; telnet_start; log "broker unreachable ~10 min -> telnet re-opened (fail-safe)"; }; done
-  [ -e $TFS ] && { rm -f $TFS; log "broker back -> fail-safe telnet ends"; }; telnet_apply
+  [ -e $TFS ] && { rm -f $TFS; log "broker back -> fail-safe telnet ends"; }; telnet_apply; lan_apply
   ( sleep 2; discovery ) &
   mosquitto_sub $MQ -i "${UID_}_bridge" -v -t "$B/+/set" -t homeassistant/status \
       --will-topic $B/status --will-payload offline --will-retain 2>>$LOG |

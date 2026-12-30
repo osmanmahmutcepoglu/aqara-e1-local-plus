@@ -77,14 +77,23 @@ struct mi_motor_status { int32 h_active, h_direction, v_active, v_direction, x, 
   Tracking needs `persist.app.camera_ai_figure_active` **and** `..._figure_trace`. `ai` picks up the
   `persist.app.camera_ai_{figure,pet,voice,roaming}_trace` props live.
 - **Clock:** `ai_check_sch` refuses moves while time < 2019-12-31, and person events are dropped unless
-  `sys.timing_done=true` (normally set by ha_master after cloud time sync). Offline the bridge does NTP (router) or HA HTTP `Date`
-  fallback, sets `sys.timing_done`, TZ `CET-1CEST,M3.5.0,M10.5.0/3`.
+  `sys.timing_done=true` (normally set by ha_master after cloud time sync). Offline the bridge does NTP (if configured) or HA HTTP `Date`
+  fallback, sets `sys.timing_done` and keeps the TZ the stock firmware wrote to `/var/TZ`.
 - **Person events** (`ai_report`, res `13.97.85`) are sent with `_to` ha_master → not observable by other bus clients.
   → A native "person detected" entity over the bus is not possible; the HomeKit motion sensor is used instead.
 - **vidicond** `/tmp/vidicond.socket` (SOCK_SEQPACKET): `{"cmd":"commissioning","data":{"type":"isp","setting":{"ir_cut":N}}}`
-  — ir_cut 0 = off, 1 = on, 2 = auto. Same message also takes mirror, flip, osd_format, shelter, pwrfreq, ldc, motion_*.
+  — ir_cut 0 = off, 1 = on, 2 = auto. Same message also takes mirror, flip, osd, osd_format, shelter, pwrfreq, ldc, motion_*.
+  - `"flip":1,"mirror":1` = 180° rotation, `0/0` = normal; applies live. `persist.app.camera_headstand` (the app's setting) is
+    only read at boot, `persist.app.camera_flip` had no visible effect.
+  - `ldc` 0/1 = lens correction. `osd` 0/1 = clock off/on.
+  - `osd_format` is a **strftime string** (`"%Y-%m-%d %H:%M:%S"`); a number is printed literally. More than about 19
+    characters are cut off.
+  - `pwrfreq` 0..2 is accepted (→ `MI_ISP_AE_SetFlicker`); no visible difference in daylight.
   `asetprop` of ha_master-owned settings has no runtime effect (ha_master only pushes its in-memory model); persist with
   `persist.app.camera_ir_cut` for the next boot.
+- **Roaming:** `persist.app.camera_ai_roaming_trace=true` plus arming did not move the camera within 28 s; `ai` also looks for
+  `/data/ai/ptz_cruise.conf`, which does not exist by default. → The bridge has its own patrol.
+- **No firewall:** the 4.9.84 kernel has no netfilter and there is no `iptables`. `ip route add blackhole` works, see `lan_apply`.
 - **Privacy:** `persist.app.camera_sleep=true` → rtsp/ai/recorder/webrtc/ppcs stop by themselves.
 - **Status LED:** no `/sys/class/leds`; ha_master drives **gpio45 (blue)** via sysfs. OFF = `echo in > direction` (+ `persist.app.camera_no_led=true`),
   ON = `echo high > direction`. Other colours probably gpio44/46. gpio23/24 = IR-cut, gpio9 unknown output.

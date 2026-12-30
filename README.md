@@ -1,4 +1,18 @@
-# Aqara Camera E1 — fully local in Home Assistant (no cloud)
+# Aqara Camera E1 — local control in Home Assistant, extended
+
+> **Based on [faabsen/aqara-e1-local](https://github.com/faabsen/aqara-e1-local) by Fabian Knaack (MIT).**
+> The rooting method, the MQTT bridge, the motor and bus tools and the reverse engineering are that project's work, and its
+> commit is kept in this repository's history. This repository adds the features below. Please star the original.
+
+## What this version adds
+- **Image flip** — rotates the picture 180° live, without a reboot. The arrow buttons follow the picture.
+- **Patrol** — visits the saved presets (or sweeps left/right). Any manual move stops it.
+- **Lens correction, on-screen clock, anti-flicker** — live, no reboot, re-applied after boot.
+- **Pet tracking and sound tracking** switches, separate from person tracking.
+- **Block LAN access** — only Home Assistant and the router can reach the camera; the Aqara app keeps working.
+- **Several cameras** — one script for all, with a name per camera (`NAME` in `mqtt.conf`).
+- **Clock without internet** also when Home Assistant is on port 80; the time zone is taken from the camera.
+- **Dashboard, go2rtc and access notes**: [homeassistant/dashboard.md](homeassistant/dashboard.md).
 
 Root the **Aqara Camera E1** (CH-C01E / `lumi.camera.acn006`, SigmaStar Infinity6E, firmware 4.5.20_0020) and control
 everything from Home Assistant over MQTT — **pan/tilt, auto-tracking, privacy, night vision, LED, presets** — with the
@@ -22,12 +36,19 @@ MQTT-discovered device **"Aqara Camera E1"**:
 | Pan / Tilt | number | absolute degrees (pan −170..170, tilt −15..52) |
 | Up / Down / Left / Right | button | 15° nudges |
 | Recalibrate | button | re-home the motors |
+| Image flip | switch | 180° rotation, live. Not stored: after a camera reboot the orientation set in the Aqara app is back |
+| Patrol | switch | saved presets (2 or more) or pan −60/0/60, `PATROL` seconds per stop; off after a reboot |
 | Auto tracking | switch | stock person tracking, works offline |
+| Pet tracking / Sound tracking | switch | sets the stock options; **the actual following is not verified yet** |
 | Person detection | switch | OFF also disables tracking |
 | Privacy mode | switch | stops stream + AI, optional privacy position, restores position afterwards |
 | Privacy position | select | Stay / Lens down / Preset 1–4 |
 | Night vision | select | Auto / On / Off (direct to vidicond, applies live) |
+| Lens correction | switch | live |
+| On-screen clock | select | YYYY-MM-DD / DD.MM.YYYY / Off, live |
+| Anti-flicker | select | Mode 0–2 (stock values; which one is 50 or 60 Hz is not known yet) |
 | Status LED | switch | |
+| Block LAN access | switch | off by default, see [below](#block-lan-access) |
 | Go to / Save preset 1–4 | button | stored in `/data/ptz/presets` |
 | Moving | binary_sensor | ON while a bridge move runs (+12 s) — used to suppress self-triggered motion |
 | Telnet | switch | root shell on port 23; auto re-opens if the broker is unreachable ~10 min |
@@ -37,13 +58,13 @@ MQTT-discovered device **"Aqara Camera E1"**:
  HA (Mosquitto) ◄──MQTT──► ptz_bridge.sh (on camera, /data/ptz)
                                 ├─ motorctl3 ──ioctl──► /dev/mi_motor        (pan/tilt)
                                 ├─ aibus ──► /tmp/miio_agent.socket           (arm tracking offline)
-                                ├─ aibus ──► /tmp/vidicond.socket             (night vision / ISP)
+                                ├─ aibus ──► /tmp/vidicond.socket             (night vision, flip, lens, clock)
                                 ├─ asetprop persist.app.*                     (privacy, person detection, tracking)
                                 └─ gpio45 sysfs                               (status LED)
  Stock /etc/init.d/S90app ──► /data/scripts/post_init.sh ──► starts fw_manager + bridge (+ telnetd)
 ```
 Because the hook lives in writable `/data`, the bridge also survives stock firmware updates. The bridge sets the clock itself
-(router NTP or HA's HTTP `Date` header), because the stock `ai` refuses to move or report people without a valid time.
+(optional NTP server, or HA's HTTP `Date` header), because the stock `ai` refuses to move or report people without a valid time.
 
 Full technical details (ioctl ABI, bus messages, partition map, dead ends): **[docs/hardware-reference.md](docs/hardware-reference.md)**.
 
@@ -90,11 +111,13 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
 4. **Backup**: telnet in, put `scripts/mtd_backup.sh` on the SD card, run it, copy the result off the card.
 5. **Broker**: create a Mosquitto login, `cp camera/mqtt.conf.example camera/mqtt.conf` and fill it in.
 6. **Build tools**: `./build_tools.sh`.
+   For more than one camera, set a different `NAME` in `mqtt.conf` before installing each one.
 7. **Install**: in the repo root run `python3 -m http.server 8000`, then on the camera:
    ```sh
    wget -O /tmp/i.sh http://<HOST_IP>:8000/camera/install_ptz.sh && sh /tmp/i.sh <HOST_IP> autostart
    ```
-8. **Block the camera's internet** in your router. Follow `homeassistant/setup.md` for video, HomeKit and automations.
+   Reboot the camera once if the installer says it enabled `debug_log`.
+8. **Block the camera's internet** in your router (skip this if you want to keep the Aqara app as a fallback). Follow `homeassistant/setup.md` for video, HomeKit and automations.
 
 > **Optional UART lifeline:** a 3.3 V USB-serial on RX/TX/GND (115200 8N1, pad location in the reference doc) lets you watch
 > U-Boot and recover a bad flash. Not needed for a normal install — SD recovery works even from a bootloop.
@@ -105,11 +128,29 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
 - Auto-tracking needs the AI model package "algorithm 3.6.0" in `/res/encModels`. Either `fetch_blobs.sh` it and push it to the
   camera (`wget` to `/tmp/lumi_fw_ai.bin`, then `ai_upgrade.sh`), or let the camera receive that AI-only OTA once from the Aqara
   cloud and then block it again.
-- RTSP `admin/123456` only exists while `persist.app.debug_log=true` (set by the mod).
+- RTSP `admin/123456` only exists while `persist.app.debug_log=true` (the installer sets it).
 - Never run two `ai` processes and never `killall -9 ai` (IPU deadlock until reboot).
+
+- Do not install firmware updates from the Aqara app; they are untested with this setup.
+- `mqtt.conf` and flash backups contain passwords. Both are ignored by git; do not share them, and do not leave a backup on
+  the SD card of a camera that is mounted outdoors.
+- Tested on four CH-C01E cameras with firmware 4.5.20_0020.
+
+## Block LAN access
+The RTSP login is well known (`admin/123456`), so anyone on your network can watch the stream. A router usually cannot filter
+traffic between devices in the same network, and the camera's kernel has no netfilter. The bridge therefore uses routes: the
+broker (`HOST`) and the router stay reachable, the rest of the `/24` becomes a blackhole, and IPv6 is turned off on `wlan0`.
+
+- Home Assistant, go2rtc on the same host, and the Aqara app (through the internet) keep working.
+- Everything else on the LAN gets no answer, **including your PC over telnet** and an iPhone paired directly with the camera.
+  Turn the switch off in HA before you use telnet.
+- `HOST` must be an IPv4 address in the camera's `/24` and must not change. Reserve it in your router.
+- Locked out because HA is gone? Give a PC the IP address of `HOST` for a moment.
+- This is access control for a home network, not a full firewall. Devices can still send packets to the camera.
 
 ## Disclaimer
 Independent research project, not affiliated with Aqara/Lumi. Use at your own risk.
 
 ## License
 [MIT](LICENSE). Applies to the code and docs in this repository only — no Aqara firmware is included.
+Original work © 2026 Fabian Knaack, modifications © 2026 osmanmahmutcepoglu.

@@ -15,3 +15,4 @@
    Pan/tilt arrow buttons and the privacy switch can be exposed through a normal HomeKit Bridge
    (they show up as separate switch tiles; Apple Home has no PTZ controls in the camera view).
 5. **Automation**: `automation_status_led_follows_privacy.yaml`.
+6. **Low-latency dashboard with PTZ (go2rtc), several cameras, access per user**: [dashboard.md](dashboard.md).
