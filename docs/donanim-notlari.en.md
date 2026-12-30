@@ -1,5 +1,7 @@
 # Aqara Camera E1 (CH-C01E, lumi.camera.acn006) — Hardware, Firmware & Reverse-Engineering Notes
 
+**English** | [Türkçe](donanim-notlari.md)
+
 All findings are for firmware **4.5.20_0020** (the only version seen). Offsets/addresses refer to that build.
 
 ## Boards / UART
@@ -80,7 +82,9 @@ struct mi_motor_status { int32 h_active, h_direction, v_active, v_direction, x, 
   `sys.timing_done=true` (normally set by ha_master after cloud time sync). Offline the bridge does NTP (if configured) or HA HTTP `Date`
   fallback, sets `sys.timing_done` and keeps the TZ the stock firmware wrote to `/var/TZ`.
 - **Person events** (`ai_report`, res `13.97.85`) are sent with `_to` ha_master → not observable by other bus clients.
-  → A native "person detected" entity over the bus is not possible; the HomeKit motion sensor is used instead.
+- **Motion events:** every detection is written to `/tmp/mdlog.txt` as `"av_detected"` with `"type":"motion"`, also without an SD
+  card (needs `debug_log=true`). The bridge turns this into the `Motion` sensor.
+- **Person sensor:** a native "person detected" entity over the bus is not possible; the HomeKit motion sensor is used instead.
 - **vidicond** `/tmp/vidicond.socket` (SOCK_SEQPACKET): `{"cmd":"commissioning","data":{"type":"isp","setting":{"ir_cut":N}}}`
   — ir_cut 0 = off, 1 = on, 2 = auto. Same message also takes mirror, flip, osd, osd_format, shelter, pwrfreq, ldc, motion_*.
   - `"flip":1,"mirror":1` = 180° rotation, `0/0` = normal; applies live. `persist.app.camera_headstand` (the app's setting) is

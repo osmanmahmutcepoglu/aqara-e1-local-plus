@@ -1,16 +1,16 @@
-# One camera = one section of a "Sections" view. See dashboard.md.
+# Bir kamera = "Bölümler" görünümünde bir bölüm. Anlatımı: pano.md
 type: sections
-title: Cameras
+title: Kameralar
 icon: mdi:cctv
 max_columns: 2
 sections:
   - type: grid
     cards:
       - type: heading
-        heading: Camera 1
+        heading: Kamera 1
       - type: custom:webrtc-camera
-        url: aqara_e1_1            # stream name in go2rtc
-        muted: true                # always start silent; use the speaker icon
+        url: aqara_e1_1            # go2rtc içindeki yayın adı
+        muted: true                # hep sessiz açılır; ses için hoparlör simgesi
         ptz:
           opacity: 0.45
           service: button.press
@@ -24,22 +24,22 @@ sections:
             entity_id: button.aqara_camera_e1_pan_tilt_down
       - type: tile
         entity: switch.aqara_camera_e1_image_flip
-        name: Flip image
+        name: Görüntüyü çevir
         tap_action:
           action: toggle
         icon_tap_action:
           action: toggle
       - type: tile
         entity: switch.aqara_camera_e1_patrol
-        name: Patrol
+        name: Otomatik gezinme
         tap_action:
           action: toggle
         icon_tap_action:
           action: toggle
-      # The "Settings" tile shows and hides the card below it (toggle helper, see dashboard.md)
+      # "Ayarlar" düğmesi altındaki kartı açar ve kapatır (yardımcı anahtar, anlatımı: pano.md)
       - type: tile
-        entity: input_boolean.camera_1_settings
-        name: Settings
+        entity: input_boolean.kamera_1_ayarlari
+        name: Ayarlar
         icon: mdi:cog
         grid_options:
           columns: full
@@ -51,32 +51,32 @@ sections:
         show_header_toggle: false
         visibility:
           - condition: state
-            entity: input_boolean.camera_1_settings
+            entity: input_boolean.kamera_1_ayarlari
             state: "on"
         entities:
           - entity: switch.aqara_camera_e1_privacy_mode
-            name: Privacy mode
+            name: Gizlilik modu
           - entity: select.aqara_camera_e1_night_vision
-            name: Night vision
-          - entity: button.aqara_camera_e1_recalibrate_pan_tilt   # takes about 20 s, the camera ends at pan 0
-            name: Pan/tilt calibration
+            name: Gece görüşü
+          - entity: button.aqara_camera_e1_recalibrate_pan_tilt   # yaklaşık 20 sn sürer, kamera yatayda 0 konumunda kalır
+            name: Pan/tilt kalibrasyonu
             icon: mdi:crosshairs-gps
           - type: section
-            label: Tracking
+            label: Takip
           - entity: switch.aqara_camera_e1_person_detection
-            name: Person detection
+            name: Kişi algılama
           - entity: switch.aqara_camera_e1_auto_tracking
-            name: Person tracking
+            name: Kişi takibi
           - entity: switch.aqara_camera_e1_pet_tracking
-            name: Pet tracking
+            name: Evcil hayvan takibi
           - entity: switch.aqara_camera_e1_sound_tracking
-            name: Sound tracking
+            name: Ses takibi
           - type: section
-            label: Presets
+            label: Kayıtlı konuma git
           - type: buttons
             entities:
               - entity: button.aqara_camera_e1_go_to_preset_1
-                name: "Go to 1"
+                name: "Konum 1"
                 icon: mdi:numeric-1-box
                 show_icon: true
                 show_name: true
@@ -86,7 +86,7 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_go_to_preset_1
               - entity: button.aqara_camera_e1_go_to_preset_2
-                name: "Go to 2"
+                name: "Konum 2"
                 icon: mdi:numeric-2-box
                 show_icon: true
                 show_name: true
@@ -96,7 +96,7 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_go_to_preset_2
               - entity: button.aqara_camera_e1_go_to_preset_3
-                name: "Go to 3"
+                name: "Konum 3"
                 icon: mdi:numeric-3-box
                 show_icon: true
                 show_name: true
@@ -106,7 +106,7 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_go_to_preset_3
               - entity: button.aqara_camera_e1_go_to_preset_4
-                name: "Go to 4"
+                name: "Konum 4"
                 icon: mdi:numeric-4-box
                 show_icon: true
                 show_name: true
@@ -116,11 +116,11 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_go_to_preset_4
           - type: section
-            label: Save current position
+            label: Şu anki konumu kaydet
           - type: buttons
             entities:
               - entity: button.aqara_camera_e1_save_preset_1
-                name: "Save 1"
+                name: "Kaydet 1"
                 icon: mdi:content-save
                 show_icon: true
                 show_name: true
@@ -130,9 +130,9 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_save_preset_1
                   confirmation:
-                    text: "Overwrite preset 1 with the current position?"
+                    text: "Konum 1 üzerine şu anki yön kaydedilsin mi?"
               - entity: button.aqara_camera_e1_save_preset_2
-                name: "Save 2"
+                name: "Kaydet 2"
                 icon: mdi:content-save
                 show_icon: true
                 show_name: true
@@ -142,9 +142,9 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_save_preset_2
                   confirmation:
-                    text: "Overwrite preset 2 with the current position?"
+                    text: "Konum 2 üzerine şu anki yön kaydedilsin mi?"
               - entity: button.aqara_camera_e1_save_preset_3
-                name: "Save 3"
+                name: "Kaydet 3"
                 icon: mdi:content-save
                 show_icon: true
                 show_name: true
@@ -154,9 +154,9 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_save_preset_3
                   confirmation:
-                    text: "Overwrite preset 3 with the current position?"
+                    text: "Konum 3 üzerine şu anki yön kaydedilsin mi?"
               - entity: button.aqara_camera_e1_save_preset_4
-                name: "Save 4"
+                name: "Kaydet 4"
                 icon: mdi:content-save
                 show_icon: true
                 show_name: true
@@ -166,18 +166,25 @@ sections:
                   target:
                     entity_id: button.aqara_camera_e1_save_preset_4
                   confirmation:
-                    text: "Overwrite preset 4 with the current position?"
+                    text: "Konum 4 üzerine şu anki yön kaydedilsin mi?"
           - type: section
-            label: Image
+            label: Görüntü
           - entity: switch.aqara_camera_e1_lens_correction
-            name: Lens correction
+            name: Lens düzeltme
           - entity: select.aqara_camera_e1_on_screen_clock
-            name: On-screen clock
+            name: Ekrandaki saat
           - entity: select.aqara_camera_e1_anti_flicker
-            name: Anti-flicker
+            name: Titreme önleme
           - entity: switch.aqara_camera_e1_status_led
-            name: Status LED
+            name: Durum ışığı
           - type: section
-            label: Security
+            label: Güvenlik
           - entity: switch.aqara_camera_e1_block_lan_access
-            name: Block LAN access
+            name: Ev ağına kapat
+      # Geçmiş kayıtlar: hafıza kartı veya ağ diski, kendiliğinden bulunur (anlatımı: docs/gecmis-kayitlar.md)
+      - type: custom:aqara-e1-history-card
+        camera: aqara_e1_xxxx      # kameranın Wi-Fi MAC adresinin son 4 karakteri; satırı silerseniz seçim listesi çıkar
+        title: Geçmiş kayıtlar
+        collapsed: true
+        grid_options:
+          columns: full

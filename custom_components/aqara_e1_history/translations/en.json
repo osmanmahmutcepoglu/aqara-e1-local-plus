@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Camera history",
+        "description": "Cameras are found on their own. With an SD card the history comes from the card; without one the camera is recorded to this folder, about 15-20 GB per day.",
+        "data": {
+          "folder": "Folder for cameras without a card",
+          "days": "Keep for days",
+          "admin_only": "Administrators only"
+        },
+        "data_description": {
+          "folder": "A network storage below /media, for example /media/cameras",
+          "admin_only": "Other users cannot see the recordings."
+        }
+      }
+    },
+    "error": {
+      "cannot_write": "This folder cannot be used. It must be below /media and writable."
+    },
+    "abort": {
+      "already_configured": "Already set up.",
+      "single_instance_allowed": "Already set up."
+    }
+  }
+}

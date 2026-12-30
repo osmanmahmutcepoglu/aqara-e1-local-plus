@@ -12,9 +12,13 @@
 - **Lens correction, on-screen clock, anti-flicker** — live, no reboot, re-applied after boot.
 - **Pet tracking and sound tracking** switches, separate from person tracking.
 - **Block LAN access** — only Home Assistant and the router can reach the camera; the Aqara app keeps working.
+- **Recordings on a timeline** — plays the SD card inside Home Assistant, with motion marked in blue. A camera without a card is
+  recorded to a network disk (SMB) instead, without transcoding, and old clips are deleted. Cameras are found automatically.
+  Guide (Turkish, with an English setup form): [docs/gecmis-kayitlar.md](docs/gecmis-kayitlar.md).
+- **Motion sensor** — the stock motion detection as a Home Assistant sensor, no HomeKit pairing and no SD card needed.
 - **Several cameras** — one script for all, with a name per camera (`NAME` in `mqtt.conf`).
 - **Clock without internet** also when Home Assistant is on port 80; the time zone is taken from the camera.
-- **Dashboard, go2rtc and access notes**: [homeassistant/dashboard.md](homeassistant/dashboard.md).
+- **Dashboard, go2rtc and access notes**: [homeassistant/pano.en.md](homeassistant/pano.en.md).
 
 Root the **Aqara Camera E1** (CH-C01E / `lumi.camera.acn006`, SigmaStar Infinity6E, firmware 4.5.20_0020) and control
 everything from Home Assistant over MQTT — **pan/tilt, auto-tracking, privacy, night vision, LED, presets** — with the
@@ -52,6 +56,7 @@ MQTT-discovered device **"Aqara Camera E1"**:
 | Status LED | switch | |
 | Block LAN access | switch | off by default, see [below](#block-lan-access) |
 | Go to / Save preset 1–4 | button | stored in `/data/ptz/presets` |
+| Motion | binary_sensor | stock motion detection; also fires while the camera itself turns |
 | Moving | binary_sensor | ON while a bridge move runs (+12 s) — used to suppress self-triggered motion |
 | Telnet | switch | root shell on port 23; auto re-opens if the broker is unreachable ~10 min |
 
@@ -68,7 +73,7 @@ MQTT-discovered device **"Aqara Camera E1"**:
 Because the hook lives in writable `/data`, the bridge also survives stock firmware updates. The bridge sets the clock itself
 (optional NTP server, or HA's HTTP `Date` header), because the stock `ai` refuses to move or report people without a valid time.
 
-Full technical details (ioctl ABI, bus messages, partition map, dead ends): **[docs/hardware-reference.md](docs/hardware-reference.md)**.
+Full technical details (ioctl ABI, bus messages, partition map, dead ends): **[docs/donanim-notlari.en.md](docs/donanim-notlari.en.md)**.
 
 ## Firmware & AI model
 Nothing proprietary is stored here. Both binaries are public and are fetched on demand, pinned by MD5, by
@@ -93,6 +98,8 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
 | `camera/install_ptz.sh` | installer/updater, run on the camera |
 | `camera/mqtt.conf.example` | broker settings template |
 | `src/motorctl3.c` | `/dev/mi_motor` tool (init / stop / pos / goto / status) |
+| `src/recserve.c` | read-only HTTP server for the SD card recordings, answers only `HOST` |
+| `custom_components/aqara_e1_history/` | Home Assistant integration and timeline card. Copy it to `/config/custom_components/`, restart, add *Aqara E1 History* and choose a network storage below `/media` |
 | `src/aibus.c` | client for the Lumi unix-socket message bus |
 | `src/legacy/` | earlier motor tool iterations (kept for reference) |
 | `build_tools.sh` | cross-compiles `src/*` to static ARMv7 in `bin/` (podman/docker) |
@@ -120,7 +127,7 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
    ```
    Reboot the camera once if the installer says it enabled `debug_log`. Stop the web server afterwards; while it runs, the
    password in `mqtt.conf` can be read from the network.
-8. **Block the camera's internet** in your router (skip this if you want to keep the Aqara app as a fallback). Follow `homeassistant/setup.md` for video, HomeKit and automations.
+8. **Block the camera's internet** in your router (skip this if you want to keep the Aqara app as a fallback). Follow `homeassistant/kurulum.en.md` for video, HomeKit and automations.
 
 > **Optional UART lifeline:** a 3.3 V USB-serial on RX/TX/GND (115200 8N1, pad location in the reference doc) lets you watch
 > U-Boot and recover a bad flash. Not needed for a normal install — SD recovery works even from a bootloop.

@@ -1,5 +1,7 @@
 # Motion mirror for HomeKit Secure Video
 
+**English** | [Türkçe](hareket-aynasi.md)
+
 HKSV records when the linked motion sensor fires. The camera's own HomeKit motion sensor
 (paired to HA via *HomeKit Device*) also fires when the camera pans/tilts itself, so a
 template binary sensor filters out self-movement using the bridge's diagnostic `Moving` sensor.

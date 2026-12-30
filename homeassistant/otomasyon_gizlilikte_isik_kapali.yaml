@@ -1,5 +1,5 @@
-# Turns the E1 status LED off while privacy mode is on, and back on afterwards.
-alias: "Aqara E1: Status LED follows privacy mode"
+# Gizlilik modu açılınca kameranın durum ışığını söndürür, kapanınca yeniden yakar.
+alias: "Aqara E1: Gizlilikte durum ışığını kapat"
 mode: queued
 triggers:
   - trigger: state

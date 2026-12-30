@@ -1,10 +1,12 @@
 # Dashboard: live view, PTZ and settings
 
+**English** | [Türkçe](pano.md)
+
 Low-latency video with PTZ arrows on the picture, and a settings block that folds away under each camera.
 The video is passed through without transcoding; only the audio is converted.
 
 ## 1. Video
-1. Install the **go2rtc** app/add-on and add the streams from [go2rtc.example.yaml](go2rtc.example.yaml). Set a password.
+1. Install the **go2rtc** app/add-on and add the streams from [go2rtc.ornek.yaml](go2rtc.ornek.yaml). Set a password.
 2. Install the [WebRTC Camera](https://github.com/AlexxIT/WebRTC) integration and use **`http://localhost:1984/`** as its go2rtc
    address. go2rtc does not ask local connections for the password. With the LAN address the card fails with `401`.
 
@@ -12,7 +14,7 @@ The video is passed through without transcoding; only the audio is converted.
 1. Create a toggle helper named `Camera 1 settings` (→ `input_boolean.camera_1_settings`). It remembers whether the settings are
    open, so they open on every device at once.
 2. Create a dashboard, open the raw configuration editor and put
-   [dashboard_camera_section.yaml](dashboard_camera_section.yaml) under `views:` as one list item.
+   [pano_kamera_bolumu.en.yaml](pano_kamera_bolumu.en.yaml) under `views:` as one list item.
 
 ## 3. More cameras
 Give each camera its own `NAME` in `mqtt.conf`. HA builds the entity names from it: `Aqara Camera E1 2` becomes

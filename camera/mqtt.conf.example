@@ -1,13 +1,16 @@
-# Copy to /data/ptz/mqtt.conf on the camera (chmod 600). Sourced by ptz_bridge.sh.
-HOST=192.168.1.2        # Home Assistant / Mosquitto broker (IP address, not a name)
+# Bu dosyayı camera/mqtt.conf adıyla kopyalayıp doldurun. Kurulum onu kameraya /data/ptz/mqtt.conf olarak koyar.
+# İçinde şifre vardır: git'e eklenmez, kimseyle paylaşmayın.
+HOST=192.168.1.2        # Home Assistant'ın IP adresi (ad değil, rakam). Modemde bu adresi sabitleyin.
 PORT=1883
-USER=aqara-e1           # dedicated Mosquitto login for the camera
-PASS=change-me
-SPAN=5000               # motor speed: us per half-step (1000..10000, stock 10080)
-# NAME="Aqara Camera E1 2"  # device name in HA. Give every additional camera its own name.
-# HA_PORT=8123              # HA web port, used as clock source without internet (default: tries 8123, then 80)
-# NTP="192.168.1.1"         # NTP server(s) tried before the HA clock (default: none)
-# TZSTR="CET-1CEST,M3.5.0,M10.5.0/3"  # POSIX time zone (default: the one the stock firmware set)
-# LAN_BLOCK=ON              # start with "Block LAN access" on: only HOST and the router can reach the camera
-# PATROL=30                 # patrol: seconds per stop
-# NUDGE=15                  # degrees per arrow button
+USER=aqara-e1           # Mosquitto'da kamera için açtığınız kullanıcı
+PASS=change-me          # o kullanıcının şifresi
+SPAN=5000               # motor hızı: küçük sayı = hızlı (1000..10000, orijinali 10080)
+
+# Aşağıdakiler isteğe bağlı. Kullanmak için satır başındaki # işaretini silin.
+# NAME="Aqara Camera E1 2"  # Home Assistant'taki cihaz adı. İkinci ve sonraki kameralarda mutlaka farklı bir ad verin.
+# HA_PORT=8123              # Home Assistant'ın portu; internetsiz saat ayarı için (yazmazsanız önce 8123, sonra 80 denenir)
+# NTP="192.168.1.1"         # önce denenecek saat sunucusu (yoksa Home Assistant'ın saati kullanılır)
+# TZSTR="GMT-03:00"         # saat dilimi. İşaret terstir: Türkiye (UTC+3) için -03:00. Yazmazsanız kameranınki kullanılır.
+# LAN_BLOCK=ON              # "Ev ağına kapat" ilk kurulumda açık gelsin
+# PATROL=30                 # otomatik gezinme: her durakta kaç saniye beklensin
+# NUDGE=15                  # ok düğmeleri kaç derece döndürsün

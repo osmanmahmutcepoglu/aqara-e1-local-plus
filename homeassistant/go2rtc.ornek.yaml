@@ -1,0 +1,16 @@
+# go2rtc ayarı. Gereken kısmı kopyalayın; adresleri ve şifreyi değiştirin.
+streams:
+  aqara_e1_1:
+    - rtsp://admin:123456@192.168.1.50:8554/ch1
+    - "ffmpeg:aqara_e1_1#audio=opus"      # yalnızca ses dönüştürülür: tarayıcı, kameranın AAC sesini WebRTC ile çalamaz
+  # aqara_e1_2:
+  #   - rtsp://admin:123456@192.168.1.51:8554/ch1
+  #   - "ffmpeg:aqara_e1_2#audio=opus"
+
+# Bu bölüm olmazsa ağdaki herkes görüntüyü izleyebilir ve bu dosyayı okuyabilir.
+api:
+  username: "bir-kullanici-secin"
+  password: "bir-sifre-secin"
+rtsp:
+  username: "bir-kullanici-secin"
+  password: "bir-sifre-secin"

@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kamera geçmişi",
+        "description": "Kameralar kendiliğinden bulunur. Hafıza kartı varsa geçmiş karttan gelir; yoksa kamera bu klasöre kaydedilir, günde yaklaşık 15-20 GB.",
+        "data": {
+          "folder": "Kartsız kameralar için klasör",
+          "days": "Saklanacak gün",
+          "admin_only": "Yalnızca yöneticiler"
+        },
+        "data_description": {
+          "folder": "/media altındaki bir ağ depolama, örneğin /media/kamera",
+          "admin_only": "Diğer kullanıcılar kayıtları göremez."
+        }
+      }
+    },
+    "error": {
+      "cannot_write": "Bu klasör kullanılamıyor. /media altında olmalı ve yazılabilmeli."
+    },
+    "abort": {
+      "already_configured": "Zaten kurulu.",
+      "single_instance_allowed": "Zaten kurulu."
+    }
+  }
+}

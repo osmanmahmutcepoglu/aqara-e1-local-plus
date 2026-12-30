@@ -1,5 +1,7 @@
 # Home Assistant setup
 
+**English** | [Türkçe](kurulum.md)
+
 1. **Mosquitto broker** (app/add-on `core_mosquitto`): add a dedicated login, e.g. `aqara-e1`.
    Put it in `camera/mqtt.conf` (see `camera/mqtt.conf.example`). The bridge uses MQTT discovery,
    so the device **"Aqara Camera E1"** appears automatically under the MQTT integration.
@@ -11,8 +13,8 @@
    the *HomeKit Device* integration (setup code is on the camera label). Gives a local ~1 s motion sensor.
 4. **Back into Apple Home with HKSV (optional)**: HomeKit Bridge in *accessory* mode for the RTSP
    camera: `video_codec: copy`, `support_audio: true`, `camera_mode: secure_video`,
-   `linked_motion_sensor:` the mirror from `template_motion_mirror.md`.
+   `linked_motion_sensor:` the mirror from `hareket-aynasi.en.md`.
    Pan/tilt arrow buttons and the privacy switch can be exposed through a normal HomeKit Bridge
    (they show up as separate switch tiles; Apple Home has no PTZ controls in the camera view).
-5. **Automation**: `automation_status_led_follows_privacy.yaml`.
-6. **Low-latency dashboard with PTZ (go2rtc), several cameras, access per user**: [dashboard.md](dashboard.md).
+5. **Automation**: `otomasyon_gizlilikte_isik_kapali.yaml`.
+6. **Low-latency dashboard with PTZ (go2rtc), several cameras, access per user**: [pano.en.md](pano.en.md).

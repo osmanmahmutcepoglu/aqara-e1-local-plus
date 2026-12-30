@@ -8,6 +8,7 @@ motorctl
 motorctl2
 motorctl3
 aibus
+recserve
 
 # Aqara firmware and anything extracted from it (proprietary, never commit)
 *.bin

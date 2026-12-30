@@ -157,17 +157,31 @@ tracking_state(){ trace_state figure; }
 # and the bridge re-applies it. Rescue when HA is gone for good: give a PC the HA address ($HOST).
 LF=$D/lan.block; V6=/proc/sys/net/ipv6/conf/wlan0/disable_ipv6
 lan_state(){ case "$(cat $LF 2>/dev/null || echo "$LAN_BLOCK")" in ON) echo ON;; *) echo OFF;; esac; }
+lan_clear(){ for x in $(ip route show | sed -n 's/^blackhole \([^ ]*\).*/\1/p'); do ip route del blackhole $x; done
+  for h in $HOST $gw; do ip route del $h dev wlan0 2>/dev/null; done; }
+# A Wi-Fi or router restart drops the address and with it every route except the blackholes. So "applied" means all parts are
+# there, with the current address; anything else is rebuilt (the router is remembered, DHCP cannot re-add the default route).
 lan_apply(){ me=$(ip addr show wlan0 2>/dev/null | sed -n 's/.* inet \([0-9.]*\)\/24 .*/\1/p' | head -1); [ -n "$me" ] || return 0
-  net=${me%.*}; gw=$(ip route show | sed -n 's/^default via \([0-9.]*\) .*/\1/p' | head -1); r=$(ip route show)
+  net=${me%.*}; r="$(ip route show | sed 's/ *$/ /')"; gw=$(echo "$r" | sed -n 's/^default via \([0-9.]*\) .*/\1/p' | head -1)
+  if [ -n "$gw" ]; then echo $gw > /tmp/lan.gw; else gw=$(cat /tmp/lan.gw 2>/dev/null); fi
+  has(){ echo "$r" | grep -q "^$1 "; }
   if [ "$(lan_state)" = ON ]; then
-    case "$r" in *"blackhole $net.0/25"*"blackhole $net.128/25"*) return 0;; esac
-    [ "${HOST%.*}" = "$net" ] && [ -n "$gw" ] || { log "lan block skipped (host $HOST, me $me, gw $gw)"; return 0; }
-    for h in $HOST $gw; do ip route del $h dev wlan0 2>/dev/null; ip route add $h dev wlan0 src $me 2>>$LOG || return 1; done
-    ip route add blackhole $net.0/25 2>/dev/null; ip route add blackhole $net.128/25 2>/dev/null; echo 1 > $V6
+    [ "${HOST%.*}" = "$net" ] && [ "${gw%.*}" = "$net" ] || { has blackhole && lan_clear; log "lan block skipped (host $HOST, me $me, gw $gw)"; return 0; }
+    has "blackhole $net.0/25" && has "blackhole $net.128/25" && has "default via $gw" && has "$HOST dev wlan0 .*src $me" && has "$gw dev wlan0 .*src $me" && return 0
+    lan_clear; has "default via $gw" || ip route add default via $gw dev wlan0
+    for h in $HOST $gw; do ip route add $h dev wlan0 src $me || { lan_clear; return 1; }; done
+    ip route add blackhole $net.0/25; ip route add blackhole $net.128/25; echo 1 > $V6
     log "lan block applied (only $HOST, $gw)"
-  else case "$r" in *"blackhole $net."*)
-    ip route del blackhole $net.0/25; ip route del blackhole $net.128/25
-    for h in $HOST $gw; do ip route del $h dev wlan0; done; echo 0 > $V6; log "lan block removed";; esac; fi 2>>$LOG; }
+  elif has blackhole; then lan_clear; has "default via $gw" || ip route add default via $gw dev wlan0
+    echo 0 > $V6; log "lan block removed"; fi 2>>$LOG; }
+# "Motion" sensor: the stock motion detection, read from the app log (needs debug_log=true, works without an SD card). Every
+# report is sent as ON, HA switches it off 20 s after the last one. Also fires while the camera itself turns (see "Moving").
+ML=/tmp/mdlog.txt
+motion_watch(){ kill $(ps | grep "tail -n 0 -F $ML" | grep -v grep | awk '{print $1}') 2>/dev/null; last=-9
+  while :; do tail -n 0 -F $ML 2>/dev/null | while read -r l; do case "$l" in *'"av_detected"'*'"type":"motion"'*)
+      read -r up x </proc/uptime; up=${up%.*}; [ $((up-last)) -ge 4 ] && { last=$up; mosquitto_pub $MQ -t $B/motion/state -m ON 2>>$LOG; };; esac; done; sleep 5; done; }
+# SD card history: read-only HTTP server for the HA integration, answers only $HOST. Runs without a card too. Remove the file to disable.
+rec_apply(){ [ -x $D/recserve ] || return 0; pidof recserve >/dev/null || { nohup $D/recserve 8099 $HOST </dev/null >/dev/null 2>&1 & log "recserve started"; }; }
 set_lan(){ case "$1" in ON|OFF) echo "$1" > $LF;; *) return;; esac; sync; lan_apply; pub $B/lanblock/state "$(lan_state)"; }
 
 set_trace(){ case "$2" in ON) b=true;; OFF) b=false;; *) return;; esac
@@ -244,6 +258,10 @@ discovery(){
   pub homeassistant/button/$UID_/home/config '{"name":"Recalibrate pan/tilt","uniq_id":"'$UID_'_home","cmd_t":"'$B'/home/set","pl_prs":"PRESS","ent_cat":"config","ic":"mdi:crosshairs-gps",'"$dev"'}'
   pub homeassistant/switch/$UID_/tracking/config '{"name":"Auto tracking","uniq_id":"'$UID_'_tracking","cmd_t":"'$B'/tracking/set","stat_t":"'$B'/tracking/state","ent_cat":"config","ic":"mdi:target-account",'"$dev"'}'
   pub homeassistant/switch/$UID_/detection/config '{"name":"Person detection","uniq_id":"'$UID_'_detection","cmd_t":"'$B'/detection/set","stat_t":"'$B'/detection/state","ent_cat":"config","ic":"mdi:account-search",'"$dev"'}'
+  pub homeassistant/binary_sensor/$UID_/motion/config '{"name":"Motion","uniq_id":"'$UID_'_motion","stat_t":"'$B'/motion/state","dev_cla":"motion","off_dly":20,'"$dev"'}'
+  pub $B/motion/state OFF
+  # tells the "Aqara E1 History" integration where this camera is; sent again after every reconnect, so also with a new address
+  [ -x $D/recserve ] && pub $B/history '{"id":"'$UID_'","name":"'"${NAME:-Aqara Camera E1}"'","ip":"'"$(ip addr show wlan0 | sed -n 's/.* inet \([0-9.]*\)\/.*/\1/p' | head -1)"'","port":8099}'
   pub homeassistant/binary_sensor/$UID_/moving/config '{"name":"Moving","uniq_id":"'$UID_'_moving","stat_t":"'$B'/moving/state","dev_cla":"moving","ent_cat":"diagnostic",'"$dev"'}'
   pub $B/moving/state OFF
   pub $B/tracking/state "$(tracking_state)"; pub $B/detection/state "$(detection_state)"; publish_pos; pub $B/status online; }
@@ -282,15 +300,15 @@ handle(){ t=$1; p=$2; log "cmd $t '$p'"
 # periodic state refresh (catches moves made by ai / auto tracking)
 # + re-assert availability every minute (a stale session's last-will "offline" can land after our "online")
 ( i=0; while sleep 20; do get_pos; [ "$PX/$PY" != "$LASTP" ] && idle && { pub $B/pan/state "$PX"; pub $B/tilt/state "$PY"; LASTP="$PX/$PY"; }
-    i=$((i+1)); [ $((i % 3)) -eq 0 ] && { pidof mosquitto_sub >/dev/null && pub $B/status online; telnet_apply; lan_apply; }; done ) &
+    i=$((i+1)); [ $((i % 3)) -eq 0 ] && { pidof mosquitto_sub >/dev/null && pub $B/status online; telnet_apply; lan_apply; rec_apply; }; done ) &
 
-rm -f $PTF; log "start ($B -> $HOST)"; telnet_apply
+rm -f $PTF; log "start ($B -> $HOST)"; telnet_apply; motion_watch &
 ( time_sync; for t in 30 30 60; do sleep $t; [ "$(date +%Y)" -lt 2020 ] && time_sync; arm_tracking; nv_apply; led_apply; isp_apply; done
   while sleep 3600; do time_sync; done ) &   # after boot: clock + arm (normally both come from the cloud)
 while true; do
   f=0; until mosquitto_pub $MQ -t $B/status -m online -r 2>>$LOG; do sleep 10; f=$((f+1))
     [ $f -eq 60 ] && [ "$(telnet_state)" = OFF ] && { : > $TFS; telnet_start; log "broker unreachable ~10 min -> telnet re-opened (fail-safe)"; }; done
-  [ -e $TFS ] && { rm -f $TFS; log "broker back -> fail-safe telnet ends"; }; telnet_apply; lan_apply
+  [ -e $TFS ] && { rm -f $TFS; log "broker back -> fail-safe telnet ends"; }; telnet_apply; lan_apply; rec_apply
   ( sleep 2; discovery ) &
   mosquitto_sub $MQ -i "${UID_}_bridge" -v -t "$B/+/set" -t homeassistant/status \
       --will-topic $B/status --will-payload offline --will-retain 2>>$LOG |

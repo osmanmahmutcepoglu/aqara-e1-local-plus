@@ -1,36 +1,70 @@
-# Aqara Camera E1 — Home Assistant'ta yerel kontrol, genişletilmiş sürüm
+# Aqara Camera E1'in dizginleri artık sizde
 
 [English](README.en.md) | **Türkçe**
 
+Aqara Camera E1 iyi bir kamera, ama patronu bulut. Bu proje kamerayı **Home Assistant'a bağlar ve bulutu isteğe bağlı hâle
+getirir**: döndürün, takip ettirin, geçmişini izleyin, hareketinde ışık yakın. Hepsi evinizin içinde, lehim yapmadan.
+
 > **Bu proje, Fabian Knaack'ın [faabsen/aqara-e1-local](https://github.com/faabsen/aqara-e1-local) projesine dayanır (MIT).**
-> Root yöntemi, MQTT köprüsü, motor ve mesaj yolu araçları ile tersine mühendislik o projenin emeğidir; commit'i bu reponun
-> geçmişinde korunmuştur. Bu repo aşağıdaki özellikleri ekler. Lütfen orijinal projeye yıldız verin.
+> Kamerayı açma (root) yöntemi, MQTT köprüsünün ilk hâli, motor ve mesaj yolu araçları onun emeğidir; commit'i bu reponun
+> geçmişinde korunmuştur. Lütfen orijinal projeye yıldız verin.
 
-## Bu sürümün ekledikleri
-- **Görüntüyü çevirme** — görüntüyü yeniden başlatmadan, canlı olarak 180° döndürür. Ok düğmeleri de görüntüye uyar.
-- **Otomatik gezinme (patrol)** — kayıtlı konumları dolaşır (yoksa sağa sola tarar). Elle yapılan her hareket gezinmeyi durdurur.
-- **Lens düzeltme, ekrandaki saat, titreşim önleme** — canlı, yeniden başlatma gerekmez; açılıştan sonra yeniden uygulanır.
-- **Evcil hayvan takibi ve ses takibi** — kişi takibinden ayrı anahtarlar.
-- **Ev ağına kapatma (Block LAN access)** — kameraya yalnızca Home Assistant ve modem/router ulaşabilir; Aqara uygulaması çalışmaya devam eder.
-- **Birden fazla kamera** — hepsi için tek betik, her kameraya ayrı ad (`mqtt.conf` içinde `NAME`).
-- **İnternetsiz saat** — Home Assistant 80 portundayken de çalışır; saat dilimi kameradan alınır.
-- **Pano, go2rtc ve erişim notları** (İngilizce): [homeassistant/dashboard.md](homeassistant/dashboard.md).
+## Neler kazanıyorsunuz?
 
-**Aqara Camera E1**'i (CH-C01E / `lumi.camera.acn006`, SigmaStar Infinity6E, firmware 4.5.20_0020) root'layın ve her şeyi
-MQTT üzerinden Home Assistant'tan yönetin: **yatay/dikey hareket, otomatik takip, gizlilik, gece görüşü, LED, kayıtlı konumlar**.
-Bunların hepsi kameranın internet erişimi kapalıyken çalışır. Görüntü HA'ya yerel RTSP ile gelir ve HomeKit Secure Video ile
-Apple Ev'e aktarılabilir.
+### 🎞️ Geçmiş, Home Assistant'ın içinde
+Aqara uygulamasındaki zaman çizgisinin aynısı: kayıtlar açık mavi, **hareketler koyu mavi**. Dokunun, o andan izleyin.
+- **Kart varsa** kameradaki hafıza kartından okur. Kartı sökmek yok, kopyalamak yok.
+- **Kart yoksa** kamerayı ağdaki bir diske (SMB) kaydeder. Modeme takılı eski bir USB disk bile yeter.
+- **Kendisi karar verir.** Kart bozulursa diske geçer, kart takılınca geri döner. Kameralar kendiliğinden bulunur.
+- Görüntüyü yeniden sıkıştırmaz, sunucuyu yormaz. Eski kayıtları kendisi siler.
 
-> ⚠️ Root işlemi, kameranın kendi rootfs'inin üzerine değiştirilmiş bir rootfs yazar. Cihaz kullanılamaz hâle gelebilir ve
-> **garantisi biter**. **Önce tam bir flash yedeği alın** (`scripts/mtd_backup.sh`): `FAC` bölümü (Wi-Fi MAC adresi + RF
-> kalibrasyonu) her cihaza özeldir, kaybolursa yeniden oluşturulamaz.
->
-> **Yazma işlemi için lehim gerekmez.** Kurulum, kameranın kendi **SD kart kurtarma modunu** kullanır (güç verirken reset
-> düğmesi basılı tutulur). UART pinlerine bağlanan 3,3 V USB-seri dönüştürücü *isteğe bağlıdır*; yalnızca yazma işlemi ters
-> giderse kurtarma ve hata ayıklama için işe yarar.
->
-> **Bu repoda Aqara firmware'i yoktur.** `scripts/fetch_blobs.sh` onu herkese açık kaynaklardan indirir ve MD5 ile doğrular
-> (bkz. [Firmware ve yapay zekâ modeli](#firmware-ve-yapay-zekâ-modeli)).
+→ [Geçmiş kayıtlar nasıl kurulur?](docs/gecmis-kayitlar.md)
+
+### 🕹️ Tam kumanda
+- Canlı görüntünün üzerinde ok tuşları, dört kayıtlı konum, açı kaydırıcıları, tek tuşla kalibrasyon.
+- **Görüntüyü çevirme:** tavana asılı kamera için 180° dönüş, yayın kesilmeden. Oklar da görüntüyle birlikte döner.
+- **Otomatik gezinme:** kamera konumları sırayla dolaşır; siz dokununca kumandayı bırakır.
+- Gizlilik modu, gece görüşü, lens düzeltme, ekrandaki saat, durum ışığı.
+
+### 🚶 Hareket ve takip
+- **Hareket algılayıcı:** bildirim ve otomasyon için hazır. HomeKit eşleştirmesi ve hafıza kartı gerekmez.
+- **Kişi takibi** internetsiz çalışır. Evcil hayvan ve ses takibi ayrı anahtarlardır.
+
+### 🔒 Ev ağına kapatma
+Kameranın görüntü şifresi internette yazıyor (`admin/123456`). Tek anahtarla kameraya **yalnızca Home Assistant ve modem**
+ulaşabilir. Aqara uygulaması yine çalışır. Modem yeniden başlasa da kural kendini onarır.
+
+### 📷 Kaç kamera olursa olsun
+Tek betik, tek eklenti. Her kameraya bir ad verin, gerisini Home Assistant bulur. Dört kamerada denendi.
+
+## Nereden başlamalı?
+| Ne istiyorsunuz? | Sayfa |
+|---|---|
+| Sıfırdan kurmak | **[Baştan sona kurulum](docs/kurulum.md)** |
+| Home Assistant tarafını ayarlamak | [Home Assistant ayarları](homeassistant/kurulum.md) |
+| Canlı görüntülü pano yapmak | [Pano](homeassistant/pano.md) |
+| Geçmişi izlemek, SMB diske kaydetmek | [Geçmiş kayıtlar](docs/gecmis-kayitlar.md) |
+| Kendi özelliğinizi eklemek | [Geliştirme rehberi](docs/gelistirme.md) |
+| Bunların nasıl yapıldığını okumak | [Neler yaptık, nasıl yaptık?](docs/neler-yaptik.md) |
+| Teknik derinlik | [Donanım notları](docs/donanim-notlari.md) |
+
+## Başlamadan bilin
+> ⚠️ Kurulum kameranın sistemini değiştirir. Cihaz kullanılamaz hâle gelebilir ve **garantisi biter**. Önce tam yedek alın;
+> `FAC` bölümü (Wi-Fi ayar verisi) her cihaza özeldir, kaybolursa geri getirilemez.
+
+- Yalnızca **CH-C01E** modeli ve **4.5.20_0020** yazılımıyla denendi.
+- **Lehim gerekmez.** Kameranın kendi SD kart kurtarma modu kullanılır.
+- Aqara uygulamasından yazılım güncellemesi yapmayın; bu kurulumla denenmedi.
+- Bu repoda Aqara'nın hiçbir dosyası yoktur. Betik onları herkese açık kaynaklardan indirir ve doğrular (aşağıda).
+
+## Kısaca kurulum
+1. Yazılımı indirin, değiştirilmiş sistemi hazırlayın, SD kartla **iki kez** yazın.
+2. Yedek alın.
+3. Mosquitto'da kullanıcı açın, `camera/mqtt.conf` dosyasını doldurun.
+4. `./build_tools.sh` ile araçları derleyin, tek komutla kameraya kurun.
+5. Home Assistant'ta panoyu ve geçmiş kayıtları ekleyin.
+
+Komutların tamamı ve olası sorunlar: **[docs/kurulum.md](docs/kurulum.md)**.
 
 ## Home Assistant'ta neler gelir
 MQTT ile otomatik bulunan **"Aqara Camera E1"** cihazı. Varlık adları HA'da İngilizce görünür:
@@ -54,96 +88,50 @@ MQTT ile otomatik bulunan **"Aqara Camera E1"** cihazı. Varlık adları HA'da �
 | Status LED | switch | Durum ışığı |
 | Block LAN access | switch | Ev ağına kapatma. Başlangıçta kapalıdır, [aşağıya](#ev-ağına-kapatma) bakın |
 | Go to / Save preset 1–4 | button | Kayıtlı konuma git / konumu kaydet; `/data/ptz/presets` içinde tutulur |
+| Motion | binary_sensor | Hareket algılayıcı. Kart veya HomeKit eşleştirmesi gerekmez. Kamera kendi dönerken de açılır |
 | Moving | binary_sensor | Köprü kamerayı hareket ettirirken (+12 sn) açıktır; kameranın kendi hareketini hareket algılamadan ayırmak için kullanılır |
 | Telnet | switch | 23 portunda root erişimi; broker'a yaklaşık 10 dakika ulaşılamazsa kendiliğinden yeniden açılır |
 
-## Nasıl çalışır
+## Nasıl çalışır?
+Kameranın kendi programlarına dokunulmaz, yanlarına küçük bir **köprü** konur:
 ```
- HA (Mosquitto) ◄──MQTT──► ptz_bridge.sh (kamerada, /data/ptz)
-                                ├─ motorctl3 ──ioctl──► /dev/mi_motor        (yatay/dikey hareket)
-                                ├─ aibus ──► /tmp/miio_agent.socket           (takibi internetsiz etkinleştirme)
-                                ├─ aibus ──► /tmp/vidicond.socket             (gece görüşü, çevirme, lens, saat)
-                                ├─ asetprop persist.app.*                     (gizlilik, kişi algılama, takip)
-                                └─ gpio45 sysfs                               (durum ışığı)
- Orijinal /etc/init.d/S90app ──► /data/scripts/post_init.sh ──► fw_manager + köprüyü (+ telnetd) başlatır
+ Home Assistant ◄──MQTT──► ptz_bridge.sh (kamerada)
+                              ├─ motorctl3 ──► motor                    (yatay/dikey hareket)
+                              ├─ aibus ──────► kameranın iç mesaj yolu  (takip, gece görüşü, çevirme, lens, saat)
+                              ├─ asetprop ───► kameranın ayarları       (gizlilik, kişi algılama)
+                              ├─ günlük ─────► hareket algılayıcı
+                              └─ recserve ───► hafıza kartı, salt okunur (geçmiş kayıtlar)
+
+ Geçmiş kartı ◄── aqara_e1_history ◄──┬── kart varsa: recserve
+                  (Home Assistant)     └── kart yoksa: canlı yayın ──► ağ diski (SMB)
 ```
-Başlatma betiği yazılabilir `/data` bölümünde durduğu için köprü, orijinal firmware güncellemelerinden sonra da kalır. Köprü saati
-kendisi ayarlar (isteğe bağlı NTP sunucusu veya HA'nın HTTP `Date` başlığı); çünkü kameradaki `ai` programı geçerli bir saat
-olmadan hareket etmez ve kişi bildirmez.
+Köprü, kameranın yazılabilir `/data` bölümünde durur ve açılışta kendisi başlar. İnternet yokken saati de o ayarlar; çünkü kameranın
+yapay zekâsı saati bilmeden dönmez.
 
-Tüm teknik ayrıntılar (ioctl arayüzü, mesajlar, bölüm haritası, sonuç vermeyen denemeler), İngilizce:
-**[docs/hardware-reference.md](docs/hardware-reference.md)**.
+## Dosyalar
+| Yol | Ne işe yarar |
+|---|---|
+| `camera/ptz_bridge.sh` | Home Assistant ile kamera arasındaki köprü |
+| `camera/install_ptz.sh` | kurulum ve güncelleme betiği, kamerada çalışır |
+| `camera/post_init.sh` | açılışta köprüyü başlatır |
+| `camera/mqtt.conf.example` | ayar dosyası örneği |
+| `custom_components/aqara_e1_history/` | geçmiş kayıtlar: Home Assistant eklentisi ve zaman çizgisi kartı |
+| `homeassistant/` | pano, go2rtc ve otomasyon örnekleri |
+| `src/` | kamerada çalışan C araçları: motor, mesaj yolu, kayıt okuyucu |
+| `build_tools.sh` | C araçlarını kamera için derler |
+| `rootfs-mod/`, `scripts/` | sistemi hazırlama, indirme, yedekleme, eski deneme betikleri |
+| `recon/` | kamera açılmadan önce kullanılan ağ taramaları |
 
-## Firmware ve yapay zekâ modeli
-Burada telifli hiçbir dosya tutulmaz. İki dosya da herkese açıktır; `scripts/fetch_blobs.sh` gerektiğinde `blobs/` klasörüne
-indirir ve MD5 ile doğrular (klasör git'e eklenmez):
+Kodun içindeki teknik açıklamalar, orijinal projeyle uyumlu kalsın diye çoğunlukla İngilizcedir. Kullanıcının okuması gereken her şey
+Türkçedir; varlık adları Home Assistant'ta İngilizce görünür, isterseniz oradan değiştirebilirsiniz.
 
+## İndirilen dosyalar
 | Dosya | Ne işe yarar | Kaynak | MD5 |
 |---|---|---|---|
 | orijinal OTA `4.5.20_0020` | değiştirilmiş sürümün üretildiği `rootfs.bin` bunun içindedir | [absent42/Aqara-Firmware-Archive](https://github.com/absent42/Aqara-Firmware-Archive) (GitHub, hesap gerekmez) | `a22216a432d80e2b0b5b89872be1e088` |
 | yapay zekâ modeli `3.6.0` | internetsiz otomatik takibi geri getirir (`/res/encModels`) | Aqara'nın herkese açık sunucusu (`cdn.aqara.com`; kameranın yapay zekâ güncellemesinde günlüğe yazdığı adres) | `64d553fd06fc794feb6d7b151efb9b84` |
 
-İkisi de Aqara hesabı veya anahtarı olmadan iner. Yapay zekâ modeli isteğe bağlıdır: yalnızca kameranın kendi otomatik takibi için
-gerekir ve istenirse bir kez Aqara bulutundan da alınabilir (bkz. Notlar). Çalıştırın:
-```sh
-./scripts/fetch_blobs.sh        # -> blobs/firmware_4.5.20_0020.bin, blobs/model_3.6.0.bin
-```
-
-## Repo düzeni
-| Yol | Ne işe yarar |
-|---|---|
-| `camera/ptz_bridge.sh` | HA'nın otomatik bulduğu MQTT ↔ kamera köprüsü (kamerada çalışır) |
-| `camera/post_init.sh` | açılış betiği → `/data/scripts/post_init.sh` |
-| `camera/install_ptz.sh` | kurulum/güncelleme betiği, kamerada çalıştırılır |
-| `camera/mqtt.conf.example` | broker ayarları şablonu |
-| `src/motorctl3.c` | `/dev/mi_motor` aracı (init / stop / pos / goto / status) |
-| `src/aibus.c` | Lumi unix-socket mesaj yolu istemcisi |
-| `src/legacy/` | motor aracının eski sürümleri (başvuru için duruyor) |
-| `build_tools.sh` | `src/*` dosyalarını `bin/` içine statik ARMv7 olarak derler (podman/docker) |
-| `rootfs-mod/build_mod_rootfs.sh` | orijinal `rootfs.bin`'den `rootfs.bin.mod` üretir (root erişimi, telnet, `/dev/ptmx`) |
-| `scripts/fetch_blobs.sh` | orijinal firmware'i ve yapay zekâ modelini `blobs/` içine indirir, MD5 ile doğrular |
-| `scripts/mtd_backup.sh` | SD karta tam NAND yedeği (`nanddump`, 13 bölümün tamamı + SHA256SUMS) |
-| `scripts/dev/` | tersine mühendislik sırasında kullanılan denemeler ve testler |
-| `recon/` | root öncesinde kullanılan ağ taramaları (portlar, RTSP girişi) |
-| `homeassistant/` | HA kurulum notları, otomasyon ve şablon yardımcısı |
-
-## Kurulum (kısa anlatım)
-1. **Dosyaları indirin**: `./scripts/fetch_blobs.sh` (orijinal firmware + yapay zekâ modeli, MD5 ile doğrulanır).
-2. **Değiştirilmiş rootfs'i üretin**: `rootfs.bin`'i OTA dosyasından çıkarın (teknik belgede *Firmware format* bölümü), sonra
-   `squashfs-tools` kurulu bir Linux makinesinde veya konteynerde:
-   `sudo rootfs-mod/build_mod_rootfs.sh rootfs.bin rootfs.bin.mod`.
-3. **SD kartla yazın (lehimsiz)**: üretilen dosyayı FAT32 karta `rootfs.bin` adıyla koyun, reset düğmesini basılı tutarak
-   kameraya güç verin. **Bunu iki kez yapın** (A/B bölümleri).
-4. **Yedek alın**: telnet ile bağlanın, `scripts/mtd_backup.sh` dosyasını SD karta koyup çalıştırın, yedeği karttan bilgisayara
-   kopyalayın.
-5. **Broker**: Mosquitto'da bir kullanıcı oluşturun, `cp camera/mqtt.conf.example camera/mqtt.conf` çalıştırıp dosyayı doldurun.
-6. **Araçları derleyin**: `./build_tools.sh`.
-   Birden fazla kamera varsa her birini kurmadan önce `mqtt.conf` içinde farklı bir `NAME` yazın.
-7. **Kurun**: reponun ana klasöründe `python3 -m http.server 8000` çalıştırın, sonra kamerada:
-   ```sh
-   wget -O /tmp/i.sh http://<HOST_IP>:8000/camera/install_ptz.sh && sh /tmp/i.sh <HOST_IP> autostart
-   ```
-   `<HOST_IP>`, bu komutu çalıştırdığınız bilgisayarın IP adresidir. Kurulum `debug_log` ayarını açtığını yazarsa kamerayı bir kez
-   yeniden başlatın. Kurulum bitince web sunucusunu kapatın; `mqtt.conf` içindeki şifre o sırada ağdan okunabilir.
-8. **Kameranın internetini** router'dan **kapatın** (Aqara uygulaması yedek olarak kalsın istiyorsanız bu adımı atlayın). Görüntü,
-   HomeKit ve otomasyonlar için `homeassistant/setup.md` dosyasını izleyin (İngilizce).
-
-> **İsteğe bağlı UART bağlantısı:** RX/TX/GND pinlerine bağlanan 3,3 V USB-seri dönüştürücü (115200 8N1, pinlerin yeri teknik
-> belgede) U-Boot'u izlemenizi ve bozuk bir yazma işlemini kurtarmanızı sağlar. Normal kurulumda gerekmez; SD kurtarma, sürekli
-> yeniden başlayan kamerada bile çalışır.
-
-**Devre dışı bırakma:** `touch /data/ptz/DISABLED` (köprü kapalı) · `rm /data/scripts/post_init.sh` (tamamen orijinal açılış) · UART her zaman çalışır.
-
-## Notlar
-- Otomatik takip için `/res/encModels` içinde "algorithm 3.6.0" yapay zekâ paketi gerekir. Ya `fetch_blobs.sh` ile indirip kameraya
-  gönderin (`wget` ile `/tmp/lumi_fw_ai.bin` olarak, sonra `ai_upgrade.sh`) ya da kameranın bu paketi Aqara bulutundan bir kez
-  almasına izin verip interneti yeniden kapatın.
-- RTSP `admin/123456` girişi yalnızca `persist.app.debug_log=true` iken vardır (kurulum betiği ayarlar).
-- Aynı anda iki `ai` programı çalıştırmayın ve asla `killall -9 ai` kullanmayın (yeniden başlatana kadar IPU kilitlenir).
-- Aqara uygulamasından firmware güncellemesi yapmayın; bu kurulumla denenmedi.
-- `mqtt.conf` ve flash yedekleri şifre içerir. İkisi de git'e eklenmez; paylaşmayın ve dışarıya takılı bir kameranın SD kartında yedek
-  bırakmayın.
-- Firmware 4.5.20_0020 yüklü dört CH-C01E kamerada denendi.
+İkisi de hesap istemeden iner. Yapay zekâ modeli yalnızca kişi takibi çalışmıyorsa gerekir.
 
 ## Ev ağına kapatma
 RTSP girişi herkesçe bilinir (`admin/123456`); yani ağınızdaki herkes görüntüyü izleyebilir. Router'lar genellikle aynı ağdaki
@@ -156,6 +144,14 @@ broker (`HOST`) ve router ulaşılabilir kalır, `/24` ağının geri kalanı ka
 - `HOST`, kameranın `/24` ağında bir IPv4 adresi olmalı ve değişmemelidir. Router'da bu adresi sabitleyin.
 - HA artık yoksa ve kameraya ulaşamıyorsanız, bir bilgisayara kısa süreliğine `HOST`'un IP adresini verin.
 - Bu, ev ağı için bir erişim kısıtlamasıdır, tam bir güvenlik duvarı değildir. Cihazlar kameraya yine de paket gönderebilir.
+
+## Kapatma ve geri dönme
+- Köprüyü durdurmak: kamerada `touch /data/ptz/DISABLED` ve yeniden başlatma.
+- Orijinal açılışa dönmek: `rm /data/scripts/post_init.sh` ve yeniden başlatma.
+- Kamera açılmıyorsa: orijinal `rootfs.bin` dosyasını SD kartla iki kez yazın.
+
+## Güvenlik hatırlatması
+`mqtt.conf` ve flash yedekleri şifre içerir. İkisi de git'e eklenmez; paylaşmayın ve dışarıdaki bir kameranın kartında yedek bırakmayın.
 
 ## Sorumluluk reddi
 Bağımsız bir araştırma projesidir, Aqara/Lumi ile bağlantısı yoktur. Kullanım riski size aittir.
