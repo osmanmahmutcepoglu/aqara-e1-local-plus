@@ -1,5 +1,7 @@
 # Aqara Camera E1 — local control in Home Assistant, extended
 
+**English** | [Türkçe](README.tr.md)
+
 > **Based on [faabsen/aqara-e1-local](https://github.com/faabsen/aqara-e1-local) by Fabian Knaack (MIT).**
 > The rooting method, the MQTT bridge, the motor and bus tools and the reverse engineering are that project's work, and its
 > commit is kept in this repository's history. This repository adds the features below. Please star the original.
@@ -116,7 +118,8 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
    ```sh
    wget -O /tmp/i.sh http://<HOST_IP>:8000/camera/install_ptz.sh && sh /tmp/i.sh <HOST_IP> autostart
    ```
-   Reboot the camera once if the installer says it enabled `debug_log`.
+   Reboot the camera once if the installer says it enabled `debug_log`. Stop the web server afterwards; while it runs, the
+   password in `mqtt.conf` can be read from the network.
 8. **Block the camera's internet** in your router (skip this if you want to keep the Aqara app as a fallback). Follow `homeassistant/setup.md` for video, HomeKit and automations.
 
 > **Optional UART lifeline:** a 3.3 V USB-serial on RX/TX/GND (115200 8N1, pad location in the reference doc) lets you watch
@@ -130,7 +133,6 @@ can alternatively be delivered once by the Aqara cloud (see Notes). Run:
   cloud and then block it again.
 - RTSP `admin/123456` only exists while `persist.app.debug_log=true` (the installer sets it).
 - Never run two `ai` processes and never `killall -9 ai` (IPU deadlock until reboot).
-
 - Do not install firmware updates from the Aqara app; they are untested with this setup.
 - `mqtt.conf` and flash backups contain passwords. Both are ignored by git; do not share them, and do not leave a backup on
   the SD card of a camera that is mounted outdoors.
